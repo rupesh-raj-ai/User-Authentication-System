@@ -90,7 +90,12 @@ export default function Dashboard() {
 
     setChecking(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/users/me`, { headers });
+      // The server also accepts the auth cookie, so the no-token and tampered-token
+      // checks must skip cookies to prove the middleware really rejects them.
+      const res = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/users/me`, {
+        headers,
+        credentials: mode === 'valid' ? 'same-origin' : 'omit',
+      });
       const body = await res.json().catch(() => null);
       setChecks((prev) => [{ mode, status: res.status, body }, ...prev].slice(0, 3));
     } catch (err) {
