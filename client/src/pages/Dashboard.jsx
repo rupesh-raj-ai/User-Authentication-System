@@ -37,7 +37,7 @@ function initials(name = '') {
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [remaining, setRemaining] = useState(0);
+  const [remaining, setRemaining] = useState(null);
   const [checkResult, setCheckResult] = useState(null);
   const [checkError, setCheckError] = useState('');
   const [users, setUsers] = useState([]);
@@ -60,10 +60,10 @@ export default function Dashboard() {
   }, [payload]);
 
   useEffect(() => {
-    if (payload && remaining === 0) {
+    if (remaining === 0) {
       logout().then(() => navigate('/login', { replace: true }));
     }
-  }, [remaining, payload, logout, navigate]);
+  }, [remaining, logout, navigate]);
 
   useEffect(() => {
     if (user?.role !== 'admin') return;
@@ -89,8 +89,9 @@ export default function Dashboard() {
     }
   }
 
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
+  const secondsLeft = remaining ?? 0;
+  const minutes = Math.floor(secondsLeft / 60);
+  const seconds = secondsLeft % 60;
 
   return (
     <div className="dash-page">
