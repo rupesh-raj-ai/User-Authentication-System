@@ -1,0 +1,13 @@
+{
+  "name": "user-authentication-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "User authentication system built with React, Express, MongoDB, JWT and bcrypt",
+  "scripts": {
+    "install-all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
+    "start": "node server/src/index.js",
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev"
+  }
+}
