@@ -38,12 +38,13 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [remaining, setRemaining] = useState(null);
-  const [checkResult, setCheckResult] = useState(null);
-  const [checkError, setCheckError] = useState('');
+  const [checks, setChecks] = useState([]);
+  const [checking, setChecking] = useState(false);
   const [users, setUsers] = useState([]);
   const [usersError, setUsersError] = useState('');
 
-  const payload = useMemo(() => decodePayload(getToken() || ''), []);
+  const token = getToken();
+  const payload = useMemo(() => decodePayload(token || ''), [token]);
 
   // Countdown for the token expiry (the bonus part of the assignment).
   useEffect(() => {
@@ -78,14 +79,24 @@ export default function Dashboard() {
     navigate('/login', { replace: true });
   }
 
-  async function testProtectedRoute() {
-    setCheckError('');
-    setCheckResult(null);
+  // Three ways of calling the same protected endpoint, so the middleware
+  // behaviour can be shown in class.
+  async function callProtectedRoute(mode) {
+    const currentToken = getToken() || '';
+    const headers = { 'Content-Type': 'application/json' };
+
+    if (mode === 'valid') headers.Authorization = `Bearer ${currentToken}`;
+    if (mode === 'tampered') headers.Authorization = `Bearer ${currentToken.slice(0, -4)}aaaa`;
+
+    setChecking(true);
     try {
-      const data = await api.me();
-      setCheckResult(data);
+      const res = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/users/me`, { headers });
+      const body = await res.json().catch(() => null);
+      setChecks((prev) => [{ mode, status: res.status, body }, ...prev].slice(0, 3));
     } catch (err) {
-      setCheckError(err.message);
+      setChecks((prev) => [{ mode, status: 'network error', body: null }, ...prev].slice(0, 3));
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -148,7 +159,7 @@ export default function Dashboard() {
           </article>
 
           <article className="card">
-            <h2>Session</h2>
+            <h2>Session and token</h2>
             <p className="muted">Your JWT is valid for a short window. When it runs out you are logged out automatically.</p>
             <div className="session-timer">
               <span className="timer-value">
@@ -156,19 +167,48 @@ export default function Dashboard() {
               </span>
               <span className="timer-label">until the token expires</span>
             </div>
-            <button className="btn secondary" onClick={testProtectedRoute}>
-              Call protected route
-            </button>
-            {checkResult && (
-              <pre className="code">{JSON.stringify(checkResult, null, 2)}</pre>
-            )}
-            {checkError && <div className="alert error">{checkError}</div>}
+
+            <div className="token-box">
+              <span className="token-label">JSON Web Token</span>
+              <code className="token-value">{token ? `${token.slice(0, 72)}...` : 'no token'}</code>
+            </div>
+
+            <div className="check-row">
+              <button className="btn secondary" disabled={checking} onClick={() => callProtectedRoute('valid')}>
+                Valid token
+              </button>
+              <button className="btn ghost" disabled={checking} onClick={() => callProtectedRoute('none')}>
+                No token
+              </button>
+              <button className="btn ghost" disabled={checking} onClick={() => callProtectedRoute('tampered')}>
+                Tampered token
+              </button>
+            </div>
+
+            {checks.map((check, index) => (
+              <div className="check-result" key={index}>
+                <div className="check-head">
+                  <span className={`status ${String(check.status).startsWith('2') ? 'ok' : 'bad'}`}>
+                    {check.status}
+                  </span>
+                  <span className="muted">
+                    {check.mode === 'valid' && 'GET /api/users/me with the real token'}
+                    {check.mode === 'none' && 'GET /api/users/me with no Authorization header'}
+                    {check.mode === 'tampered' && 'GET /api/users/me with the last 4 characters changed'}
+                  </span>
+                </div>
+                <pre className="code">{JSON.stringify(check.body, null, 2)}</pre>
+              </div>
+            ))}
           </article>
 
           {user?.role === 'admin' && (
             <article className="card wide">
               <h2>Admin panel</h2>
-              <p className="muted">Only accounts with the admin role can load this list.</p>
+              <p className="muted">
+                Only accounts with the admin role can load this list. The password column shows the stored bcrypt
+                hash, so it is clear that the real password is never saved.
+              </p>
               {usersError && <div className="alert error">{usersError}</div>}
               {users.length > 0 && (
                 <table className="table">
@@ -177,6 +217,7 @@ export default function Dashboard() {
                       <th>Name</th>
                       <th>Email</th>
                       <th>Role</th>
+                      <th>Stored password (bcrypt)</th>
                       <th>Joined</th>
                     </tr>
                   </thead>
@@ -186,6 +227,7 @@ export default function Dashboard() {
                         <td>{row.name}</td>
                         <td>{row.email}</td>
                         <td>{row.role}</td>
+                        <td className="hash">{row.passwordHash}</td>
                         <td>{formatDate(row.createdAt)}</td>
                       </tr>
                     ))}
